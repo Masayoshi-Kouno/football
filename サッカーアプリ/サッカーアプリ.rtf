@@ -1,0 +1,370 @@
+{\rtf1\ansi\ansicpg932\cocoartf2709
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 <!DOCTYPE html>\
+<html lang="ja">\
+<head>\
+    <meta charset="UTF-8">\
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">\
+    <title>Soccer Match Planner</title>\
+    <!-- Tailwind CSS -->\
+    <script src="https://cdn.tailwindcss.com"></script>\
+    <!-- Firebase SDKs -->\
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js" type="module"></script>\
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js" type="module"></script>\
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js" type="module"></script>\
+    <!-- React & ReactDOM -->\
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>\
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>\
+    <!-- Babel for JSX -->\
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>\
+    <!-- Lucide Icons -->\
+    <script src="https://unpkg.com/lucide@latest"></script>\
+    <style>\
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');\
+        body \{ font-family: 'Inter', sans-serif; \}\
+        .no-scrollbar::-webkit-scrollbar \{ display: none; \}\
+        .no-scrollbar \{ -ms-overflow-style: none; scrollbar-width: none; \}\
+        .custom-scrollbar::-webkit-scrollbar \{ width: 4px; \}\
+        .custom-scrollbar::-webkit-scrollbar-track \{ background: transparent; \}\
+        .custom-scrollbar::-webkit-scrollbar-thumb \{ background: rgba(255, 255, 255, 0.1); border-radius: 10px; \}\
+        .touch-manipulation \{ touch-action: manipulation; \}\
+    </style>\
+</head>\
+<body class="bg-slate-950">\
+    <div id="root"></div>\
+\
+    <script type="module" border="babel">\
+        // Firebase initialization needs to be module-based to import from gstatic\
+        import \{ initializeApp \} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";\
+        import \{ getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken \} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";\
+        import \{ getFirestore, doc, setDoc, onSnapshot \} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";\
+\
+        // Global variables provided by the environment\
+        const firebaseConfig = JSON.parse(__firebase_config);\
+        const app = initializeApp(firebaseConfig);\
+        const auth = getAuth(app);\
+        const db = getFirestore(app);\
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'soccer-app-default';\
+\
+        window.firebaseCore = \{ db, auth, appId, doc, setDoc, onSnapshot, signInAnonymously, onAuthStateChanged, signInWithCustomToken \};\
+    </script>\
+\
+    <script type="text/babel">\
+        const \{ useState, useMemo, useEffect \} = React;\
+        const \{ db, auth, appId, doc, setDoc, onSnapshot, signInAnonymously, onAuthStateChanged, signInWithCustomToken \} = window.firebaseCore;\
+        \
+        // --- Icons Helper ---\
+        const Icon = (\{ name, size = 20, className = "" \}) => \{\
+            useEffect(() => \{\
+                if (window.lucide) \{\
+                    window.lucide.createIcons();\
+                \}\
+            \}, [name]);\
+            return <i data-lucide=\{name\} style=\{\{ width: size, height: size \}\} className=\{className\}></i>;\
+        \};\
+\
+        const FORMATIONS = \{\
+            '4-4-2': [\
+                \{ id: 'gk', label: 'GK', x: 50, y: 90 \},\
+                \{ id: 'lb', label: 'LB', x: 15, y: 70 \}, \{ id: 'cb1', label: 'CB', x: 38, y: 75 \}, \{ id: 'cb2', label: 'CB', x: 62, y: 75 \}, \{ id: 'rb', label: 'RB', x: 85, y: 70 \},\
+                \{ id: 'lm', label: 'LM', x: 15, y: 45 \}, \{ id: 'cm1', label: 'CM', x: 38, y: 50 \}, \{ id: 'cm2', label: 'CM', x: 62, y: 50 \}, \{ id: 'rm', label: 'RM', x: 85, y: 45 \},\
+                \{ id: 'st1', label: 'ST', x: 40, y: 20 \}, \{ id: 'st2', label: 'ST', x: 60, y: 20 \},\
+            ],\
+            '4-3-3': [\
+                \{ id: 'gk', label: 'GK', x: 50, y: 90 \},\
+                \{ id: 'lb', label: 'LB', x: 15, y: 70 \}, \{ id: 'cb1', label: 'CB', x: 38, y: 75 \}, \{ id: 'cb2', label: 'CB', x: 62, y: 75 \}, \{ id: 'rb', label: 'RB', x: 85, y: 70 \},\
+                \{ id: 'cm1', label: 'DM', x: 50, y: 55 \}, \{ id: 'cm2', label: 'CM', x: 30, y: 45 \}, \{ id: 'cm3', label: 'CM', x: 70, y: 45 \},\
+                \{ id: 'lw', label: 'LW', x: 20, y: 20 \}, \{ id: 'st', label: 'ST', x: 50, y: 15 \}, \{ id: 'rw', label: 'RW', x: 80, y: 20 \},\
+            ],\
+            '3-5-2': [\
+                \{ id: 'gk', label: 'GK', x: 50, y: 90 \},\
+                \{ id: 'cb1', label: 'CB', x: 50, y: 78 \}, \{ id: 'cb2', label: 'CB', x: 25, y: 75 \}, \{ id: 'cb3', label: 'CB', x: 75, y: 75 \},\
+                \{ id: 'lm', label: 'LWB', x: 10, y: 45 \}, \{ id: 'rm', label: 'RWB', x: 90, y: 45 \},\
+                \{ id: 'cm1', label: 'DM', x: 50, y: 58 \}, \{ id: 'cm2', label: 'AM', x: 35, y: 40 \}, \{ id: 'cm3', label: 'AM', x: 65, y: 40 \},\
+                \{ id: 'st1', label: 'ST', x: 40, y: 15 \}, \{ id: 'st2', label: 'ST', x: 60, y: 15 \},\
+            ],\
+            '4-2-3-1': [\
+                \{ id: 'gk', label: 'GK', x: 50, y: 90 \},\
+                \{ id: 'lb', label: 'LB', x: 15, y: 70 \}, \{ id: 'cb1', label: 'CB', x: 38, y: 75 \}, \{ id: 'cb2', label: 'CB', x: 62, y: 75 \}, \{ id: 'rb', label: 'RB', x: 85, y: 70 \},\
+                \{ id: 'dm1', label: 'DM', x: 40, y: 58 \}, \{ id: 'dm2', label: 'DM', x: 60, y: 58 \},\
+                \{ id: 'am1', label: 'LM', x: 15, y: 35 \}, \{ id: 'am2', label: 'AM', x: 50, y: 38 \}, \{ id: 'am3', label: 'RM', x: 85, y: 35 \},\
+                \{ id: 'st', label: 'ST', x: 50, y: 15 \},\
+            ]\
+        \};\
+\
+        const App = () => \{\
+            const [user, setUser] = useState(null);\
+            const [isInitialLoading, setIsInitialLoading] = useState(true);\
+            const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved'\
+\
+            const [view, setView] = useState('pitch');\
+            const [activeMatchIdx, setActiveMatchIdx] = useState(0);\
+            const [selectedPos, setSelectedPos] = useState(null);\
+            const [subMode, setSubMode] = useState('first');\
+            \
+            const [players, setPlayers] = useState(Array.from(\{ length: 20 \}, (_, i) => (\{ id: i + 1, name: `\uc0\u36984 \u25163  $\{i + 1\}` \})));\
+            const [matches, setMatches] = useState(Array.from(\{ length: 4 \}, (_, i) => (\{ id: i, formation: '4-4-2', lineup: \{\}, duration: 15 \})));\
+\
+            // 1. Authentication\
+            useEffect(() => \{\
+                const initAuth = async () => \{\
+                    try \{\
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) \{\
+                            await signInWithCustomToken(auth, __initial_auth_token);\
+                        \} else \{\
+                            await signInAnonymously(auth);\
+                        \}\
+                    \} catch (e) \{\
+                        console.error("Auth error", e);\
+                    \}\
+                \};\
+                initAuth();\
+                const unsubscribe = onAuthStateChanged(auth, setUser);\
+                return () => unsubscribe();\
+            \}, []);\
+\
+            // 2. Load data from Firestore\
+            useEffect(() => \{\
+                if (!user) return;\
+\
+                const stateDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'state', 'current');\
+                const unsubscribe = onSnapshot(stateDocRef, (snapshot) => \{\
+                    if (snapshot.exists()) \{\
+                        const data = snapshot.data();\
+                        if (data.players) setPlayers(data.players);\
+                        if (data.matches) setMatches(data.matches);\
+                    \}\
+                    setIsInitialLoading(false);\
+                \}, (error) => \{\
+                    console.error("Snapshot error", error);\
+                    setIsInitialLoading(false);\
+                \});\
+\
+                return () => unsubscribe();\
+            \}, [user]);\
+\
+            // 3. Save data to Firestore (debounce)\
+            useEffect(() => \{\
+                if (!user || isInitialLoading) return;\
+\
+                const timer = setTimeout(async () => \{\
+                    setSaveStatus('saving');\
+                    try \{\
+                        const stateDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'state', 'current');\
+                        await setDoc(stateDocRef, \{ players, matches, lastUpdated: Date.now() \});\
+                        setSaveStatus('saved');\
+                        setTimeout(() => setSaveStatus('idle'), 2000);\
+                    \} catch (e) \{\
+                        console.error("Save error", e);\
+                        setSaveStatus('idle');\
+                    \}\
+                \}, 1000);\
+\
+                return () => clearTimeout(timer);\
+            \}, [players, matches, user, isInitialLoading]);\
+\
+            const currentMatch = matches[activeMatchIdx];\
+            const currentFormation = FORMATIONS[currentMatch.formation] || FORMATIONS['4-4-2'];\
+\
+            const playerStats = useMemo(() => \{\
+                const stats = \{\};\
+                players.forEach(p => stats[p.id] = 0);\
+                matches.forEach(m => \{\
+                    Object.values(m.lineup).forEach(assignment => \{\
+                        if (!assignment) return;\
+                        const halfTime = m.duration / 2;\
+                        if (assignment.firstHalf && assignment.secondHalf) \{\
+                            stats[assignment.firstHalf] += halfTime;\
+                            stats[assignment.secondHalf] += halfTime;\
+                        \} else if (assignment.firstHalf) \{\
+                            stats[assignment.firstHalf] += m.duration;\
+                        \} else if (assignment.secondHalf) \{\
+                            stats[assignment.secondHalf] += halfTime;\
+                        \}\
+                    \});\
+                \});\
+                return stats;\
+            \}, [matches, players]);\
+\
+            const updateMatch = (field, value) => \{\
+                setMatches(prev => prev.map((m, i) => i === activeMatchIdx ? \{ ...m, [field]: value \} : m));\
+            \};\
+\
+            const setPlayerToLineup = (posId, playerId, half) => \{\
+                setMatches(prev => prev.map((m, i) => \{\
+                    if (i !== activeMatchIdx) return m;\
+                    const newLineup = \{ ...m.lineup \};\
+                    const currentAssignment = newLineup[posId] || \{ firstHalf: null, secondHalf: null \};\
+                    const updatedAssignment = \{ ...currentAssignment, [half === 'first' ? 'firstHalf' : 'secondHalf']: playerId \};\
+                    Object.keys(newLineup).forEach(pKey => \{\
+                        if (newLineup[pKey]?.firstHalf === playerId) newLineup[pKey].firstHalf = null;\
+                        if (newLineup[pKey]?.secondHalf === playerId) newLineup[pKey].secondHalf = null;\
+                    \});\
+                    newLineup[posId] = updatedAssignment;\
+                    return \{ ...m, lineup: newLineup \};\
+                \}));\
+            \};\
+\
+            const clearPos = (posId) => \{\
+                setMatches(prev => prev.map((m, i) => \{\
+                    if (i !== activeMatchIdx) return m;\
+                    const newLineup = \{ ...m.lineup \};\
+                    delete newLineup[posId];\
+                    return \{ ...m, lineup: newLineup \};\
+                \}));\
+                setSelectedPos(null);\
+            \};\
+\
+            const updatePlayerName = (id, newName) => \{\
+                setPlayers(prev => prev.map(p => p.id === id ? \{ ...p, name: newName \} : p));\
+            \};\
+\
+            const getAssignedPlayerId = (posId, half) => \{\
+                return currentMatch.lineup[posId]?.[half === 'first' ? 'firstHalf' : 'secondHalf'];\
+            \};\
+\
+            if (isInitialLoading) \{\
+                return (\
+                    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">\
+                        <div className="flex flex-col items-center gap-4">\
+                            <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>\
+                            <p className="text-sm font-bold animate-pulse">\uc0\u12487 \u12540 \u12479 \u12434 \u35501 \u12415 \u36796 \u12415 \u20013 ...</p>\
+                        </div>\
+                    </div>\
+                );\
+            \}\
+\
+            return (\
+                <div className="min-h-screen text-slate-100 p-2 md:p-6 select-none touch-manipulation">\
+                    <div className="max-w-6xl mx-auto">\
+                        <header className="mb-4 bg-slate-900 p-4 rounded-2xl border border-slate-800 flex flex-col md:flex-row justify-between items-center gap-4">\
+                            <div className="flex items-center gap-3">\
+                                <div className="bg-emerald-500 p-2 rounded-xl"><Icon name="shield" className="text-white" /></div>\
+                                <div>\
+                                    <h1 className="text-xl font-black">Planner</h1>\
+                                    <div className="flex items-center gap-1.5 mt-0.5">\
+                                        <div className=\{`w-1.5 h-1.5 rounded-full $\{saveStatus === 'saving' ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'\}`\}></div>\
+                                        <span className="text-[9px] uppercase font-bold text-slate-500">\
+                                            \{saveStatus === 'saving' ? '\uc0\u20445 \u23384 \u20013 ...' : '\u20445 \u23384 \u28168 \u12415 '\}\
+                                        </span>\
+                                    </div>\
+                                </div>\
+                            </div>\
+                            <div className="flex bg-slate-800 p-1 rounded-xl w-full md:w-auto overflow-x-auto no-scrollbar">\
+                                \{[0, 1, 2, 3].map(idx => (\
+                                    <button key=\{idx\} onClick=\{() => \{ setActiveMatchIdx(idx); setSelectedPos(null); \}\} className=\{`flex-1 px-4 py-2 rounded-lg text-xs font-bold transition-all $\{activeMatchIdx === idx ? 'bg-emerald-500 text-white' : 'text-slate-400'\}`\}>\uc0\u35430 \u21512 \{idx + 1\}</button>\
+                                ))\}\
+                            </div>\
+                        </header>\
+\
+                        <div className="flex gap-2 mb-4">\
+                            <button onClick=\{() => setView('pitch')\} className=\{`flex-1 md:flex-none py-2 px-6 rounded-lg font-bold text-sm $\{view === 'pitch' ? 'bg-white text-slate-900' : 'bg-slate-900 text-slate-400'\}`\}>\uc0\u24067 \u38499 </button>\
+                            <button onClick=\{() => setView('stats')\} className=\{`flex-1 md:flex-none py-2 px-6 rounded-lg font-bold text-sm $\{view === 'stats' ? 'bg-white text-slate-900' : 'bg-slate-900 text-slate-400'\}`\}>\uc0\u38598 \u35336 </button>\
+                        </div>\
+\
+                        \{view === 'pitch' ? (\
+                            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">\
+                                <div className="lg:col-span-3">\
+                                    <div className="bg-slate-900 p-2 md:p-4 rounded-2xl border border-slate-800">\
+                                        <div className="mb-2 flex justify-between items-center px-2">\
+                                            <select value=\{currentMatch.formation\} onChange=\{(e) => updateMatch('formation', e.target.value)\} className="bg-transparent text-emerald-400 font-bold text-sm outline-none">\
+                                                \{Object.keys(FORMATIONS).map(f => <option key=\{f\} value=\{f\} className="bg-slate-900 text-white">\{f\}</option>)\}\
+                                            </select>\
+                                            <div className="flex items-center gap-1 text-xs">\
+                                                <input type="number" value=\{currentMatch.duration\} onChange=\{(e) => updateMatch('duration', Number(e.target.value))\} className="bg-transparent w-8 text-emerald-400 font-bold text-right" />\uc0\u20998 \
+                                            </div>\
+                                        </div>\
+                                        <div className="relative aspect-[3/4.5] md:aspect-[1.5/1] bg-[#1a4a2e] rounded-xl overflow-hidden border-4 border-[#123621]">\
+                                            <div className="absolute inset-0 opacity-10" style=\{\{backgroundImage: 'repeating-linear-gradient(90deg, transparent, transparent 10%, rgba(255,255,255,0.05) 10%, rgba(255,255,255,0.05) 20%)'\}\}></div>\
+                                            <div className="absolute inset-4 border-2 border-white/10"></div>\
+                                            <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-white/10"></div>\
+                                            \{currentFormation.map(pos => \{\
+                                                const assign = currentMatch.lineup[pos.id];\
+                                                const p1 = assign?.firstHalf ? players.find(p => p.id === assign.firstHalf) : null;\
+                                                const p2 = assign?.secondHalf ? players.find(p => p.id === assign.secondHalf) : null;\
+                                                const isSel = selectedPos === pos.id;\
+                                                return (\
+                                                    <div key=\{pos.id\} onClick=\{() => setSelectedPos(isSel ? null : pos.id)\} className=\{`absolute flex flex-col items-center transition-all cursor-pointer $\{isSel ? 'z-50 scale-110' : 'z-10'\}`\} style=\{\{left: `$\{pos.x\}%`, top: `$\{pos.y\}%`, transform: 'translate(-50%, -50%)'\}\}>\
+                                                        <div className=\{`w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-full border-2 flex flex-col items-center justify-center shadow-xl overflow-hidden $\{isSel ? 'bg-yellow-400 border-white ring-4 ring-yellow-400/30' : (p1||p2) ? 'bg-white border-emerald-500' : 'bg-slate-800/80 border-slate-700/50'\}`\}>\
+                                                            \{p1 && p2 ? (\
+                                                                <div className="flex flex-col w-full h-full text-slate-900 text-[9px] sm:text-[11px] md:text-xs font-black">\
+                                                                    <div className="flex-1 flex items-center justify-center border-b border-slate-200 bg-white/50">\{p1.name\}</div>\
+                                                                    <div className="flex-1 flex items-center justify-center">\{p2.name\}</div>\
+                                                                </div>\
+                                                            ) : (p1||p2) ? (\
+                                                                <span className="text-slate-900 text-[11px] sm:text-[12px] md:text-sm font-black px-1 text-center leading-tight">\{(p1||p2).name\}</span>\
+                                                            ) : (\
+                                                                <span className="text-slate-500 text-[8px] sm:text-[10px] md:text-xs font-bold">\{pos.label\}</span>\
+                                                            )\}\
+                                                        </div>\
+                                                    </div>\
+                                                );\
+                                            \})\}\
+                                        </div>\
+                                    </div>\
+                                </div>\
+                                <div className="order-2">\
+                                    \{selectedPos ? (\
+                                        <div className="bg-slate-900 p-4 rounded-2xl border-2 border-yellow-400 shadow-2xl">\
+                                            <div className="flex justify-between items-center mb-2">\
+                                                <span className="text-xs font-black text-yellow-400 uppercase">\uc0\u36984 \u25163 \u36984 \u25246 </span>\
+                                                <button onClick=\{()=>setSelectedPos(null)\} className="text-slate-500"><Icon name="x" size=\{18\} /></button>\
+                                            </div>\
+                                            <div className="flex gap-1 mb-3 p-1 bg-slate-800 rounded-lg">\
+                                                <button onClick=\{()=>setSubMode('first')\} className=\{`flex-1 py-1.5 text-[10px] font-bold rounded $\{subMode==='first'?'bg-emerald-500 text-white':'text-slate-500'\}`\}>\uc0\u21069 \u21322 </button>\
+                                                <button onClick=\{()=>setSubMode('second')\} className=\{`flex-1 py-1.5 text-[10px] font-bold rounded $\{subMode==='second'?'bg-emerald-500 text-white':'text-slate-500'\}`\}>\uc0\u24460 \u21322 </button>\
+                                            </div>\
+                                            <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1 custom-scrollbar mb-3">\
+                                                \{players.map(p => (\
+                                                    <button key=\{p.id\} onClick=\{()=>setPlayerToLineup(selectedPos, p.id, subMode)\} className=\{`p-2 rounded text-[9px] font-bold border $\{getAssignedPlayerId(selectedPos, subMode)===p.id?'bg-emerald-500 text-white border-emerald-400':'bg-slate-800 border-slate-700'\}`\}>\{p.name\}</button>\
+                                                ))\}\
+                                            </div>\
+                                            <button onClick=\{()=>clearPos(selectedPos)\} className="w-full py-2 bg-red-500/10 text-red-500 text-[10px] font-black rounded border border-red-500/30">\uc0\u12463 \u12522 \u12450 </button>\
+                                        </div>\
+                                    ) : (\
+                                        <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800">\
+                                            <h3 className="text-[10px] font-black text-slate-500 mb-3 uppercase">\uc0\u36984 \u25163 \u21517 \u31807 </h3>\
+                                            <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 max-h-40 lg:max-h-80 overflow-y-auto pr-1 custom-scrollbar">\
+                                                \{players.map(p => (\
+                                                    <div key=\{p.id\} className="flex items-center gap-2 p-1.5 rounded bg-slate-800/40 border border-slate-700/30">\
+                                                        <input type="text" value=\{p.name\} onChange=\{(e)=>updatePlayerName(p.id, e.target.value)\} className="bg-transparent border-none p-0 text-[10px] font-bold focus:ring-0 flex-1 min-w-0" />\
+                                                    </div>\
+                                                ))\}\
+                                            </div>\
+                                        </div>\
+                                    )\}\
+                                </div>\
+                            </div>\
+                        ) : (\
+                            <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 shadow-xl">\
+                                <h2 className="text-lg font-black mb-4">\uc0\u20986 \u22580 \u26178 \u38291 \u38598 \u35336 </h2>\
+                                <div className="space-y-4">\
+                                    \{players.sort((a,b)=>playerStats[b.id]-playerStats[a.id]).map(p => playerStats[p.id] > 0 && (\
+                                        <div key=\{p.id\} className="space-y-1">\
+                                            <div className="flex justify-between text-[10px]">\
+                                                <span className="font-bold">\{p.name\}</span>\
+                                                <span className="text-slate-400 font-mono">\{playerStats[p.id]\} \uc0\u20998 </span>\
+                                            </div>\
+                                            <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">\
+                                                <div className="h-full bg-emerald-500" style=\{\{width: `$\{(playerStats[p.id]/60)*100\}%`\}\}></div>\
+                                            </div>\
+                                        </div>\
+                                    ))\}\
+                                </div>\
+                            </div>\
+                        )\}\
+                    </div>\
+                </div>\
+            );\
+        \};\
+\
+        const root = ReactDOM.createRoot(document.getElementById('root'));\
+        root.render(<App />);\
+    </script>\
+</body>\
+</html>}
